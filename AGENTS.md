@@ -8,8 +8,11 @@
 
 ## Status
 
-Skeleton only — routers are stubbed with no LLM logic yet. Nothing here is
-wired into `fleazo-backend` yet.
+Listing Assistant is implemented as a standalone, testable endpoint (see
+below). Quality Score and Chatbot routers are still stubs with no logic.
+Nothing here is wired into `fleazo-backend`'s actual product-creation flow
+yet — that integration (calling this service from `fleazo-backend`, deciding
+service-to-service auth) is a separate, not-yet-started step.
 
 ## Three planned AI touchpoints
 
@@ -28,14 +31,22 @@ wired into `fleazo-backend` yet.
 3. **AI Listing Assistant** — `routers/listing_assistant.py`. Seller uploads
    images before writing any text, clicks an explicit "Gợi ý bằng AI" button
    (not automatic on every image change — avoids uncontrolled LLM call costs).
-   Multimodal LLM reads the images + the real leaf-category list (passed in
-   explicitly — never let the model invent category names, match its answer
-   back to a real `categoryId`) and returns a suggested `title`, `description`,
-   `categoryId`, and `condition`. Purely a form-prefill suggestion — the
-   seller must review/edit and submit themselves, nothing auto-publishes.
-   Doesn't replace Quality Score: images alone can miss real condition issues
-   (hidden defects), so a listing scored well by Quality Score even when its
-   text originated from this assistant, not the other way around.
+   Multimodal LLM reads the images + the real leaf-category list (fetched live
+   from `fleazo-backend GET /categories`, passed in explicitly — never let the
+   model invent category names; `categoryId` in the response schema is
+   constrained via a dynamic `Literal[...]` built from the real ids, so the
+   model structurally cannot return an id outside that set) and returns a
+   suggested `title`, `description`, `categoryId`. No `condition` suggestion —
+   deliberately dropped, seller fills that in themselves. Purely a form-prefill
+   suggestion — the seller must review/edit and submit themselves, nothing
+   auto-publishes. Doesn't replace Quality Score: images alone can miss real
+   condition issues (hidden defects), so a listing scored well by Quality
+   Score still applies even when its text originated from this assistant.
+
+   Status: implemented as a standalone endpoint (`POST /listing-assistant/suggest`,
+   multipart image upload, not yet wired into `fleazo-backend`'s create-listing
+   flow — that's a separate step). Test via `/docs` after setting `GEMINI_API_KEY`
+   in `.env` (with `fleazo-backend` running, so category fetch succeeds).
 
 ## Open architecture decisions — not yet made
 
@@ -67,12 +78,17 @@ app/
 ├── core/
 │   └── config.py      # pydantic-settings, typed .env access
 ├── routers/            # one file per feature, thin — just request/response wiring
-│   ├── quality_score.py
-│   ├── chatbot.py
-│   └── listing_assistant.py
-├── services/            # LLM/RAG business logic per feature (empty so far)
-├── schemas/              # Pydantic request/response models (empty so far)
-└── clients/               # shared LLM provider client wrapper (empty so far)
+│   ├── quality_score.py       # TODO — not implemented
+│   ├── chatbot.py               # TODO — not implemented
+│   └── listing_assistant.py       # POST /listing-assistant/suggest
+├── services/
+│   └── listing_assistant_service.py   # prompt building, category-id constraint, calls gemini_client
+├── schemas/
+│   ├── category.py       # LeafCategory
+│   └── listing_assistant.py   # ListingSuggestion (title, description, categoryId)
+└── clients/
+    ├── gemini_client.py     # shared Gemini client + generate_structured() helper
+    └── backend_client.py     # fetch_leaf_categories() — GET fleazo-backend /categories
 ```
 
 - Routers stay thin: validate input, call a service, return the result — no
