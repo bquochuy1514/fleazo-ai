@@ -13,7 +13,7 @@ Dựa vào (các) ảnh sản phẩm được cung cấp, hãy đề xuất:
 - title: PHẢI nêu chính xác tên thương hiệu + dòng máy/model cụ thể nếu nhận diện được từ ảnh (ví dụ "iPhone 13 Pro Max", "MacBook Air M2", "Samsung Galaxy S23 Ultra"), không dùng mô tả chung chung kiểu "điện thoại màu trắng đẹp". Chỉ khi ảnh quá mờ/thiếu góc để nhận diện model cụ thể thì mới dùng tên chung (thương hiệu + loại sản phẩm). Tiếng Việt, ngắn gọn.
 - description: mô tả những gì quan sát được từ ảnh (loại sản phẩm, tình trạng bên ngoài, phụ kiện đi kèm nếu thấy), tiếng Việt. Không suy đoán thông tin không thể thấy từ ảnh (ví dụ tình trạng pin, lỗi ẩn bên trong, dung lượng bộ nhớ nếu không có chữ ghi rõ trên máy/hộp).
 - categoryId: chọn ĐÚNG 1 category id từ danh sách hợp lệ bên dưới. Không tự tạo category mới.
-
+Lưu ý: Phải mang tâm thế bạn là người bán, và bạn viết tiêu đề và mô tả cứ như bạn đang bán sản phẩm này vậy.
 Danh sách category hợp lệ (id - tên):
 {categories}
 """
