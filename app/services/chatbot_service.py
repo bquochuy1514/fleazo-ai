@@ -25,10 +25,18 @@ bằng tiếng Việt, ngắn gọn, thân thiện.
 """.strip()
 
 
-def build_search_listings_tool(province_names: list[str]) -> types.FunctionDeclaration:
+def build_search_listings_tool(
+    province_names: list[str], category_names: list[str]
+) -> types.FunctionDeclaration:
     # Same idea as listing_assistant_service's category-id Literal: constrain
-    # provinceName to real values fetched live, instead of letting the model
-    # invent a name that won't match anything in the DB.
+    # provinceName/categoryName to real values fetched live, instead of
+    # letting the model invent a name that won't match anything in the DB.
+    # categoryName exists alongside keyword (not instead of it) because
+    # products.service.ts's own keyword search only resolves a category from
+    # an exact name/alias match inside the keyword text — a model-chosen
+    # keyword that doesn't literally match won't hit it. This gives the
+    # model a direct, reliable path to categoryId instead of hoping its
+    # phrasing lines up.
     return types.FunctionDeclaration(
         name="search_listings",
         description="Tìm tin đăng thật trên Fleazo theo từ khoá và bộ lọc.",
@@ -38,6 +46,11 @@ def build_search_listings_tool(province_names: list[str]) -> types.FunctionDecla
                 "keyword": {
                     "type": "string",
                     "description": "Từ khoá mô tả sản phẩm, có thể gồm tên danh mục/thương hiệu, ví dụ 'laptop gaming', 'iphone'.",
+                },
+                "categoryName": {
+                    "type": "string",
+                    "enum": category_names,
+                    "description": "Danh mục sản phẩm, nếu câu hỏi của người dùng khớp rõ với một danh mục có sẵn.",
                 },
                 "minPrice": {
                     "type": "integer",
@@ -82,12 +95,17 @@ def message_to_content(message: ChatMessage) -> types.Content:
 
 async def send_message(message: str, history: list[ChatMessage]) -> ChatResponse:
     # 1. Fetch live data the system instruction / tool schema need — never
-    #    hardcode province names or membership prices, both can change.
+    #    hardcode province names, category names, or membership prices, all
+    #    three can change.
     provinces = await backend_client.fetch_provinces()
     plans = await backend_client.fetch_membership_plans()
+    categories = await backend_client.fetch_leaf_categories()
 
     system_instruction = build_system_instruction(HELP_DOCS, plans)
-    tool = build_search_listings_tool([p["name"] for p in provinces])
+    tool = build_search_listings_tool(
+        [p["name"] for p in provinces],
+        [c.name for c in categories],
+    )
 
     # 2. Build the conversation so far, then the new user turn.
     contents = [message_to_content(m) for m in history]
@@ -117,6 +135,13 @@ async def send_message(message: str, history: list[ChatMessage]) -> ChatResponse
         params["maxPrice"] = args["maxPrice"]
     if args.get("condition"):
         params["condition"] = args["condition"]
+
+    category_name = args.get("categoryName")
+    if category_name:
+        # Defensive re-check, same reasoning as provinceName below.
+        match = next((c for c in categories if c.name == category_name), None)
+        if match:
+            params["categoryId"] = match.id
 
     province_name = args.get("provinceName")
     if province_name:
