@@ -93,16 +93,14 @@ GEMINI_MODEL=gemini-flash-latest
 
 ## Deployment
 
-Ships as a Docker image (`Dockerfile` in this repo), deployed to [Fly.io](https://fly.io).
+Deployed to [Render](https://render.com) (free tier, Python runtime — no Dockerfile needed).
 
-```bash
-fly auth login
-fly apps create fleazo-ai   # first time only
-fly secrets set GEMINI_API_KEY=... GEMINI_API_KEYS=... BACKEND_BASE_URL=... BACKEND_INTERNAL_API_KEY=... CORS_ORIGINS='["https://<frontend-domain>"]'
-fly deploy
-```
+- Build command: `pip install -r requirements.txt`
+- Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- Env vars: same as [Environment Variables](#environment-variables) above, set in Render's dashboard.
+- `GET /health` doubles as Render's health check.
 
-`fly.toml` pins `min_machines_running = 1` so the service stays warm (no cold-start on first request) and checks `GET /health`.
+Free tier sleeps after 15 minutes of no traffic — the first request after that takes ~30-50s to wake up.
 
 ## License
 

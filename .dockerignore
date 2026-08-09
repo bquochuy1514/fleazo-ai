@@ -1,9 +1,0 @@
-__pycache__
-**/__pycache__
-venv
-.venv
-.env
-.env.*
-!.env.example
-.git
-AGENTS.md
