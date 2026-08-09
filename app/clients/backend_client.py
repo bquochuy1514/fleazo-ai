@@ -18,6 +18,22 @@ async def fetch_leaf_categories() -> list[LeafCategory]:
     ]
 
 
+# Includes root categories too (unlike fetch_leaf_categories) — a root
+# categoryId gets aggregated into all its children by products.service.ts.
+async def fetch_categories() -> list[LeafCategory]:
+    url = f"{settings.backend_base_url}/api/categories"
+    async with httpx.AsyncClient(timeout=10) as client:
+        response = await client.get(url)
+        response.raise_for_status()
+
+    roots = response.json()
+    return [
+        LeafCategory(id=node["id"], name=node["name"])
+        for root in roots
+        for node in [root, *root.get("children", [])]
+    ]
+
+
 # Same public, unauthenticated GET the frontend's search page uses — no
 # X-Internal-Api-Key needed here (that header is only for calls INTO
 # fleazo-ai, see core/security.py).
