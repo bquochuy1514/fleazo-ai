@@ -38,12 +38,12 @@ def build_search_listings_tool(
             "properties": {
                 "keyword": {
                     "type": "string",
-                    "description": "Từ khoá mô tả sản phẩm, có thể gồm tên danh mục/thương hiệu, ví dụ 'laptop gaming', 'iphone'.",
+                    "description": "Từ khoá cụ thể (tên sản phẩm/thương hiệu, ví dụ 'laptop gaming', 'iphone'). Nếu đã chọn categoryName, chỉ điền keyword khi có thêm chi tiết thật sự cụ thể ngoài tên danh mục — đừng lặp lại tên/ý nghĩa của categoryName vào đây.",
                 },
                 "categoryName": {
                     "type": "string",
                     "enum": category_names,
-                    "description": "Danh mục sản phẩm, nếu câu hỏi của người dùng khớp rõ với một danh mục có sẵn.",
+                    "description": "Danh mục sản phẩm, nếu câu hỏi của người dùng khớp rõ với một danh mục có sẵn — ưu tiên dùng field này thay vì nhét tên danh mục vào keyword.",
                 },
                 "minPrice": {
                     "type": "integer",
@@ -64,7 +64,6 @@ def build_search_listings_tool(
                     "description": "Tỉnh/thành phố người dùng muốn tìm, nếu có nhắc tới.",
                 },
             },
-            "required": ["keyword"],
         },
     )
 
@@ -114,7 +113,7 @@ async def send_message(message: str, history: list[ChatMessage]) -> ChatResponse
     call = calls[0]
     args = call.args or {}
 
-    params: dict = {"keyword": args.get("keyword", "")}
+    params: dict = {}
     if args.get("minPrice") is not None:
         params["minPrice"] = args["minPrice"]
     if args.get("maxPrice") is not None:
@@ -128,6 +127,14 @@ async def send_message(message: str, history: list[ChatMessage]) -> ChatResponse
         match = next((c for c in categories if c.name == category_name), None)
         if match:
             params["categoryId"] = match.id
+
+    # keyword is only sent when categoryId wasn't resolved — products.service.ts
+    # requires the keyword text to literally appear in a listing's
+    # title/description, ANDed with the category filter. Sending both means a
+    # generic keyword like "công nghệ" (which real listings never spell out)
+    # zeroes out results even though the category itself has real matches.
+    if "categoryId" not in params:
+        params["keyword"] = args.get("keyword", "")
 
     province_name = args.get("provinceName")
     if province_name:
