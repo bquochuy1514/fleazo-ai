@@ -45,6 +45,9 @@ def custom_openapi():
 app.openapi = custom_openapi
 
 
-@app.get("/health")
+# methods=["GET", "HEAD"] — unlike Express (fleazo-backend), Starlette
+# doesn't auto-add HEAD support to a GET route, and uptime pingers
+# (UptimeRobot included) default to HEAD requests to keep checks cheap.
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok"}
