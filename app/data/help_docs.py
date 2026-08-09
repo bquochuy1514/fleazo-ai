@@ -1,14 +1,15 @@
-# Placeholder content until the real hướng dẫn/chính sách pages exist on the
-# frontend — replace HELP_DOCS with real content later, nothing else in the
-# chatbot needs to change (see chatbot_service.py, which just stuffs this
-# list into the system instruction).
+# Mirrors real content pages on fleazo-frontend (huong-dan-dang-tin,
+# gioi-thieu, lien-he) — hand-kept in sync, not fetched/retrieved. All of
+# it gets stuffed into the system instruction on every request (see
+# chatbot_service.py) — there's no retrieval step, so keep this list short
+# enough to fit comfortably in a prompt.
 #
 # Membership pricing/limits are deliberately NOT hardcoded here — that part
 # is fetched live (fetch_membership_plans() in backend_client.py) and
 # appended alongside these docs at request time, so numbers never go stale.
 HELP_DOCS = [
     {
-        # Mirrors fleazo-frontend-v2's real /huong-dan-dang-tin page — keep
+        # Mirrors fleazo-frontend's real /huong-dan-dang-tin page — keep
         # these two in sync if either changes.
         "title": "Cách đăng tin trên Fleazo",
         "content": """
@@ -40,8 +41,9 @@ mặt hoặc theo thoả thuận riêng giữa người mua và người bán.
 Một vài lưu ý an toàn:
 - Nên gặp mặt ở nơi công cộng, đông người khi giao dịch.
 - Kiểm tra kỹ sản phẩm trước khi thanh toán.
-- Sau khi giao dịch, người mua có thể đánh giá người bán (sao + nhận xét) —
-  đây là uy tín gắn liền với người bán, không phải với riêng một sản phẩm.
+- Sau khi đã nhắn tin trao đổi với người bán, người mua có thể đánh giá
+  người bán (sao + nhận xét) — đây là uy tín gắn liền với người bán, không
+  phải với riêng một sản phẩm. Xem chi tiết cách đánh giá bên dưới.
 """.strip(),
     },
     {
@@ -53,6 +55,44 @@ Fleazo có nhiều gói thành viên khác nhau, khác nhau ở 3 điểm: số 
 gói để đăng được nhiều tin hơn.
 
 (Giá và thông số chi tiết của từng gói hiện tại được liệt kê ngay bên dưới.)
+""".strip(),
+    },
+    {
+        # Mirrors fleazo-frontend's /gioi-thieu page — keep these two in
+        # sync if either changes.
+        "title": "Về Fleazo",
+        "content": """
+Fleazo là chợ đồ cũ dành riêng cho sinh viên — nơi đồ không dùng nữa của
+người này (sách, laptop, xe đạp, quạt máy...) tìm được đúng người đang cần,
+trong phạm vi khu vực/trường của người dùng.
+
+- Sinh viên, cho sinh viên: người mua và người bán đều quanh khu vực trường.
+- Không qua trung gian: nhắn tin trực tiếp, tự hẹn gặp và chốt giá — Fleazo
+  không giữ tiền, không thu phí giao dịch.
+- AI hỗ trợ đăng tin: tải ảnh lên, AI gợi ý tiêu đề, mô tả và danh mục.
+- Linh hoạt theo nhu cầu: đăng tin cơ bản miễn phí, có gói thành viên khi
+  cần đăng nhiều hơn hoặc hiển thị lâu hơn.
+
+Fleazo do một người phát triển: Bùi Quốc Huy (sinh viên Trường Đại học Công
+nghệ Thông tin, Đại học Quốc gia Thành phố Hồ Chí Minh).
+
+Xem đầy đủ tại trang "Giới thiệu" (/gioi-thieu).
+""".strip(),
+    },
+    {
+        # Mirrors fleazo-frontend's /lien-he page — keep these two in sync
+        # if either changes.
+        "title": "Liên hệ & hỗ trợ",
+        "content": """
+Fleazo hiện do một người vận hành, tên là Bùi Quốc Huy, là sinh viên trường 
+Đại Học Công Nghệ Thông Tin - ĐHQG TP.HCM,
+nên mọi câu hỏi, báo lỗi hay góp ý đều
+liên hệ qua email: bquochuy260405@gmail.com (thường phản hồi trong 1-2
+ngày). Cũng có thể tìm thấy trên GitHub, LinkedIn và Facebook (xem trang
+"Liên hệ" hoặc chân trang web).
+
+Nếu người dùng hỏi cách liên hệ/báo lỗi/góp ý, hãy hướng họ tới trang
+"Liên hệ" (/lien-he) hoặc đưa thẳng email trên.
 """.strip(),
     },
 ]

@@ -1,27 +1,70 @@
+from collections.abc import Awaitable, Callable
+from typing import TypeVar
+
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 from app.core.config import settings
 
-_client: genai.Client | None = None
+T = TypeVar("T")
+
+_clients: list[genai.Client] | None = None
+# Index of the key that last worked — start subsequent calls there instead
+# of always retrying from key 0, so a burned-out first key doesn't eat a
+# failed attempt on every single request.
+_last_good_index = 0
 
 
-def get_client() -> genai.Client:
-    global _client
-    if _client is None:
-        _client = genai.Client(api_key=settings.gemini_api_key)
-    return _client
+def _get_clients() -> list[genai.Client]:
+    global _clients
+    if _clients is None:
+        pool = settings.gemini_api_key_pool
+        if not pool:
+            raise RuntimeError("No Gemini API key configured (GEMINI_API_KEY).")
+        _clients = [genai.Client(api_key=key) for key in pool]
+    return _clients
+
+
+def _is_quota_error(err: Exception) -> bool:
+    # 429 = rate limit / free-tier quota exceeded — the one case where
+    # rotating to another key can actually help. Other errors (400 bad
+    # request, 403 invalid key) will just fail again on every key.
+    return isinstance(err, errors.APIError) and err.code == 429
+
+
+async def _call_with_fallback(call: Callable[[genai.Client], Awaitable[T]]) -> T:
+    clients = _get_clients()
+    global _last_good_index
+
+    last_error: Exception | None = None
+    for offset in range(len(clients)):
+        index = (_last_good_index + offset) % len(clients)
+        try:
+            result = await call(clients[index])
+            _last_good_index = index
+            return result
+        except Exception as err:
+            if not _is_quota_error(err) or offset == len(clients) - 1:
+                raise
+            last_error = err
+            continue
+
+    # Unreachable (the loop above always returns or raises), but keeps the
+    # type checker happy about a guaranteed return/raise.
+    assert last_error is not None
+    raise last_error
 
 
 async def generate_structured(*, contents: list, response_schema: type):
-    client = get_client()
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=response_schema,
-        ),
+    response = await _call_with_fallback(
+        lambda client: client.aio.models.generate_content(
+            model=settings.gemini_model,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=response_schema,
+            ),
+        )
     )
     return response.parsed
 
@@ -38,12 +81,13 @@ async def generate_with_tools(
     tools: list[types.FunctionDeclaration],
     system_instruction: str,
 ):
-    client = get_client()
-    return await client.aio.models.generate_content(
-        model=settings.gemini_model,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            tools=[types.Tool(function_declarations=tools)],
-        ),
+    return await _call_with_fallback(
+        lambda client: client.aio.models.generate_content(
+            model=settings.gemini_model,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                tools=[types.Tool(function_declarations=tools)],
+            ),
+        )
     )
