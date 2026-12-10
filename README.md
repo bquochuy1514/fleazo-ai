@@ -17,7 +17,7 @@ AI service for **Fleazo** — a secondhand marketplace for Vietnamese university
 
 - **AI-assisted listing creation** — `POST /listing-assistant/suggest`. Given a seller's uploaded photos, Gemini drafts a title, description and category. Capped to the first 3 images per call (cost/latency guard) regardless of how many the seller uploaded.
 - **LLM shopping chatbot** — `POST /chatbot/message`. A Gemini-powered assistant that can call a `search_listings` function against real listings (via `fleazo-backend`) instead of inventing results, and answers how-to/policy questions grounded on a small hand-written doc set (`app/data/help_docs.py`) stuffed into the system prompt — no retrieval step, so that list is kept short on purpose.
-- **Gemini API key fallback** — `app/clients/gemini_client.py` rotates through a pool of API keys (`GEMINI_API_KEY` + `GEMINI_API_KEYS`) and retries on HTTP 429 (free-tier quota exceeded), so one exhausted key doesn't take the whole service down.
+- **Gemini API key fallback** — `app/clients/gemini_client.py` rotates through a pool of API keys (`GEMINI_API_KEY` + `GEMINI_API_KEYS`) and retries on HTTP 429 (free-tier quota exceeded), so one exhausted key doesn't take the whole service down. On HTTP 503 (model overloaded) it moves on to the next model in `GEMINI_MODEL` + `GEMINI_FALLBACK_MODELS`.
 - **Live-fetched context, not hardcoded** — membership plan pricing/limits and province names used in prompts/tool schemas are fetched from `fleazo-backend` at request time (`app/clients/backend_client.py`), so they can't go stale.
 - `GET /health` — used as the Fly.io health check.
 
@@ -61,7 +61,7 @@ app/
 │   ├── chatbot_service.py
 │   └── listing_assistant_service.py
 ├── clients/
-│   ├── gemini_client.py    # Gemini wrapper + multi-key fallback on 429
+│   ├── gemini_client.py    # Gemini wrapper + multi-key fallback on 429, model fallback on 503
 │   └── backend_client.py   # Calls fleazo-backend for live data (provinces, plans, search)
 ├── data/
 │   └── help_docs.py        # Hand-kept chatbot knowledge base, mirrors real frontend pages
@@ -88,7 +88,10 @@ GEMINI_API_KEY=
 # Optional extra keys, comma-separated — tried in order after
 # GEMINI_API_KEY on a 429 (free-tier quota exceeded).
 GEMINI_API_KEYS=
-GEMINI_MODEL=gemini-flash-latest
+GEMINI_MODEL=gemini-3.5-flash
+# Optional fallback models, comma-separated — tried in order when the model
+# above answers 503 (overloaded / high demand).
+GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite
 ```
 
 ## Deployment

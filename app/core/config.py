@@ -17,11 +17,14 @@ class Settings(BaseSettings):
     # call hits a 429 (free-tier quota exceeded) — see gemini_client.py's
     # fallback loop. Leave empty to keep single-key behavior.
     gemini_api_keys: str = ""
-    # "-latest" alias, not a pinned version — gemini-2.5-flash got cut off
-    # from new API keys/projects ("no longer available to new users") even
-    # though it still showed up in ListModels; the alias tracks whatever
-    # Google currently considers the stable flash-tier model instead.
-    gemini_model: str = "gemini-flash-latest"
+    # Pinned version instead of the "gemini-flash-latest" alias: the alias
+    # tracks the newest flash model, which is also the most crowded one and
+    # kept answering 503 "high demand" on the free tier.
+    gemini_model: str = "gemini-3.5-flash"
+    # Comma-separated models tried in order after gemini_model when a call
+    # hits a 503 (model overloaded) — see gemini_client.py. Leave empty to
+    # stay on gemini_model only.
+    gemini_fallback_models: str = "gemini-3.5-flash-lite"
 
     @property
     def gemini_api_key_pool(self) -> list[str]:
@@ -37,6 +40,19 @@ class Settings(BaseSettings):
                 seen.add(key)
                 pool.append(key)
         return pool
+
+    @property
+    def gemini_model_chain(self) -> list[str]:
+        # gemini_model first, then gemini_fallback_models in order, deduped
+        models = [self.gemini_model, *self.gemini_fallback_models.split(",")]
+        seen: set[str] = set()
+        chain: list[str] = []
+        for model in models:
+            model = model.strip()
+            if model and model not in seen:
+                seen.add(model)
+                chain.append(model)
+        return chain
 
 
 settings = Settings()

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Awaitable, Callable
 from typing import TypeVar
 
@@ -7,6 +8,8 @@ from google.genai import errors, types
 from app.core.config import settings
 
 T = TypeVar("T")
+
+logger = logging.getLogger(__name__)
 
 _clients: list[genai.Client] | None = None
 # Index of the key that last worked — start subsequent calls there instead
@@ -30,6 +33,32 @@ def _is_quota_error(err: Exception) -> bool:
     # rotating to another key can actually help. Other errors (400 bad
     # request, 403 invalid key) will just fail again on every key.
     return isinstance(err, errors.APIError) and err.code == 429
+
+
+def _is_overloaded_error(err: Exception) -> bool:
+    # 503 = model temporarily overloaded ("high demand") — retrying the same
+    # model with another key won't help, but a different model usually works.
+    return isinstance(err, errors.APIError) and err.code == 503
+
+
+async def _call_with_model_fallback(
+    call: Callable[[genai.Client, str], Awaitable[T]],
+) -> T:
+    # 1. Try each model in settings.gemini_model_chain; within one model,
+    #    _call_with_fallback still rotates keys on 429
+    models = settings.gemini_model_chain
+    for position, model in enumerate(models):
+        try:
+            return await _call_with_fallback(lambda client: call(client, model))
+        except Exception as err:
+            # 2. Only an overloaded model moves on to the next one; any other
+            #    error (bad request, invalid key) would fail the same way there
+            if not _is_overloaded_error(err) or position == len(models) - 1:
+                raise
+            logger.warning("Gemini model %s overloaded (503), trying %s", model, models[position + 1])
+
+    # Unreachable (the loop above always returns or raises)
+    raise RuntimeError("No Gemini model configured (GEMINI_MODEL).")
 
 
 async def _call_with_fallback(call: Callable[[genai.Client], Awaitable[T]]) -> T:
@@ -56,9 +85,9 @@ async def _call_with_fallback(call: Callable[[genai.Client], Awaitable[T]]) -> T
 
 
 async def generate_structured(*, contents: list, response_schema: type):
-    response = await _call_with_fallback(
-        lambda client: client.aio.models.generate_content(
-            model=settings.gemini_model,
+    response = await _call_with_model_fallback(
+        lambda client, model: client.aio.models.generate_content(
+            model=model,
             contents=contents,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -81,9 +110,9 @@ async def generate_with_tools(
     tools: list[types.FunctionDeclaration],
     system_instruction: str,
 ):
-    return await _call_with_fallback(
-        lambda client: client.aio.models.generate_content(
-            model=settings.gemini_model,
+    return await _call_with_model_fallback(
+        lambda client, model: client.aio.models.generate_content(
+            model=model,
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
